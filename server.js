@@ -17,8 +17,10 @@ app.use(express.json());
 const mysql = require('mysql');// sql변수 생성
 const connection = mysql.createConnection({
   host:'database',
+  // host:'localhost',
   user:'root',
   password:'1234',
+  // password:'',
   database:'green'
 });
 
