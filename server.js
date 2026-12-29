@@ -1,5 +1,5 @@
 //0. .env 환경변수 불러오기
-require('dotenv').config();
+//require('dotenv').config();
 
 //1. express 서버 설정
 const express = require('express'); //express 기본 라우팅
@@ -19,10 +19,10 @@ app.use(express.json());
 //3. mysql DB정보 설정
 const mysql = require('mysql');// sql변수 생성
 const connection = mysql.createConnection({
-  host: process.env.DB_HOST,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
-  database: process.env.DB_NAME
+  host: 'database',
+  user: 'root',
+  password: '1234',
+  database: 'green'
 });
 
 //4. db접속시 에러가 나는 경우와 접속 성공시 메세지 띄우기
