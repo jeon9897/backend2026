@@ -1,3 +1,6 @@
+//0. .env 환경변수 불러오기
+require('dotenv').config();
+
 //1. express 서버 설정
 const express = require('express'); //express 기본 라우팅
 const app = express(); //express객체 생성
@@ -16,12 +19,10 @@ app.use(express.json());
 //3. mysql DB정보 설정
 const mysql = require('mysql');// sql변수 생성
 const connection = mysql.createConnection({
-  host:'database',
-  // host:'localhost',
-  user:'root',
-  password:'1234',
-  // password:'',
-  database:'green'
+  host: process.env.DB_HOST,
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  database: process.env.DB_NAME
 });
 
 //4. db접속시 에러가 나는 경우와 접속 성공시 메세지 띄우기
@@ -111,7 +112,7 @@ app.get('/bookstore/:code', (req, res)=>{
         return;
       }
       if(results.length==0){
-        res.status('404').json({error:'해당 자료가 존재하지 않습니다.'});
+        res.status(404).json({error:'해당 자료가 존재하지 않습니다.'});
         return;
       }
       //성공시 데이터 반환함
@@ -131,6 +132,27 @@ app.get('/fruits',(req, res)=>{
     //json데이터 결과 저장
     res.json(results);
   });
+});
+
+//3. fruits 데이터 조회하기
+app.get('/fruits/:num',(req, res)=>{
+  const num = req.params.num;
+
+  connection.query(
+    'SELECT * FROM fruits WHERE num=?',
+    [num], (err, result)=>{
+      if(err){
+        console.log('조회 오류 :', err);
+        res.status(500).json({err:'상품 조회 실패'});
+        return;
+      }
+      if(result.length===0){
+        res.status(404).json({err:'해당 상품이 존재하지 않습니다.'});
+        return;
+      }
+      res.json(result[0]);//단일 객체로 반환(1개)
+    }
+  )
 });
 
 //2) POST 입력하기 INSERT INTO ~
@@ -269,12 +291,17 @@ app.put('/goods/:g_code', (req,res)=>{
   const g_code = req.params.g_code;//url주소 뒤에 붙는 파라미터값으로 가져오고
   const {g_name, g_cost} = req.body; //프론트엔드에서 넘겨받은 값
 
+  // 필수 유효성 검사
+  if (!g_name || g_cost === undefined || g_cost === null || g_cost === '') {
+    return res.status(400).json({error:'필수 항목이 누락되었습니다. 다시 확인하세요.'});
+  }
+
   //update쿼리문으로 데이터 수정합니다.
   connection.query(
     'UPDATE goods SET g_name=?, g_cost=? where g_code=?', [g_name, g_cost, g_code], (err, result)=>{
       if(err){
         console.log('수정 오류:', err);
-        res.stauts(500).json({error:'상품 수정 실패'});
+        res.status(500).json({error:'상품 수정 실패'});
         return;
       }
       res.json({success:true});
@@ -307,26 +334,6 @@ app.put('/bookstore/update/:code', (req, res)=>{
   )
 });
 
-//3. fruits 데이터 조회하기
-app.get('/fruits/:num',(req, res)=>{
-  const num = req.params.num;
-
-  connection.query(
-    'SELECT * FROM fruits WHERE num=?',
-    [num], (err, result)=>{
-      if(err){
-        console.log('조회 오류 :', err);
-        res.status(500).json({err:'상품 조회 실패'});
-        return;
-      }
-      if(result.length===0){
-        res.status(404).json({err:'해당 상품이 존재하지 않습니다.'});
-        return;
-      }
-      res.json(result[0]);//단일 객체로 반환(1개)
-    }
-  )
-});
 
 //4. fruits 데이터 수정하기
 app.put('/fruits/:num', (req, res)=>{
@@ -346,7 +353,7 @@ app.put('/fruits/:num', (req, res)=>{
         res.status(500).json({error:'상품 수정하기 실패'});
         return;
       }
-      res.json({seccess:true});
+      res.json({success:true});
     }
   )
 });
@@ -354,23 +361,33 @@ app.put('/fruits/:num', (req, res)=>{
 // 회원가입 처리
 app.post('/register', async(req, res)=>{
   const {username, password} = req.body; //프론트엔드에서 넘겨준 id, password 받기위한 변수
-  
-  const hash = await bcrypt.hash(password, 10);//패스워드 hash함호화 시켜서 다시 저장
 
-  //db에 데이터 입력을 위한 쿼리문 작성
-  connection.query(
-    'INSERT INTO users (username, password) values (?, ?)', [username, hash], (err)=>{
-      //실패시 에러를 띄우고 
-      if(err){ 
-        if(err.code == 'ER_DUP_ENTRY'){
-          return res.status(400).json({error:'이미 존재하는 아이디입니다.'});
+  // 유효성 검사
+  if (!username || !password) {
+    return res.status(400).json({ error: '아이디와 비밀번호를 모두 입력해 주세요.' });
+  }
+
+  try {
+    const hash = await bcrypt.hash(password, 10);//패스워드 hash 암호화 시켜서 다시 저장
+
+    //db에 데이터 입력을 위한 쿼리문 작성
+    connection.query(
+      'INSERT INTO users (username, password) values (?, ?)', [username, hash], (err)=>{
+        //실패시 에러를 띄우고 
+        if(err){ 
+          if(err.code == 'ER_DUP_ENTRY'){
+            return res.status(400).json({error:'이미 존재하는 아이디입니다.'});
+          }
+          return res.status(500).json({error:'회원가입 실패'});
         }
-        return res.status(500).json({error:'회원가입 실패'});
+        //성공시 사용자 정보 가져오기
+        res.json({success:true});
       }
-      //성공시 사용자 정보 가져오기
-      res.json({success:true});
-    }
-  );
+    );
+  } catch (err) {
+    console.log('비밀번호 해시 오류 : ', err);
+    return res.status(500).json({ error: '서버 오류가 발생하였습니다.' });
+  }
 });
 
 // 로그인 처리
@@ -455,6 +472,17 @@ app.post(
 
     //토큰 발급하기
     res.json({token});
+  });
+});
+
+// users2 가입자수 조회하기 (count만 반환)
+app.get('/api/users2/count', (req, res)=>{
+  connection.query('SELECT COUNT(*) AS count FROM users2', (err, results)=>{
+    if(err){
+      console.error('가입자수 조회 오류 : ', err);
+      return res.status(500).json({error:'가입자수 조회 실패'});
+    }
+    res.json({count: results[0].count});
   });
 });
 
