@@ -19,10 +19,10 @@ app.use(express.json());
 //3. mysql DB정보 설정
 const mysql = require('mysql');// sql변수 생성
 const connection = mysql.createConnection({
-  host: database,
-  user: 'root',
-  password: '1234',
-  database: 'green'
+  host: process.env.DB_HOST,
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  database: process.env.DB_NAME
 });
 
 //4. db접속시 에러가 나는 경우와 접속 성공시 메세지 띄우기
